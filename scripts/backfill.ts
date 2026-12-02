@@ -57,7 +57,7 @@ insert(
 insert('INSERT OR IGNORE INTO prices (token_id, ts, price)', prices);
 
 // Reference bars: 22 symbols fits the 25/day Alpha Vantage free limit only once per day.
-const avKey = process.env.ALPHAVANTAGE_API_KEY;
+const avKey = process.env.AV_API_KEY;
 if (avKey) {
   const av = new AlphaVantage(avKey);
   const bars: unknown[][] = [];
@@ -77,7 +77,7 @@ if (avKey) {
     'ON CONFLICT(symbol, date) DO UPDATE SET open=excluded.open, close=excluded.close',
   );
 } else {
-  console.warn('ALPHAVANTAGE_API_KEY not set: skipping reference bars');
+  console.warn('AV_API_KEY not set: skipping reference bars');
 }
 
 mkdirSync('data', { recursive: true });

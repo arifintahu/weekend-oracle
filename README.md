@@ -92,7 +92,7 @@ Deploy:
 pnpm exec wrangler d1 create weekend-oracle   # put the id in wrangler.jsonc
 pnpm db:migrate:remote
 pnpm exec wrangler secret put CG_API_KEY
-pnpm exec wrangler secret put ALPHAVANTAGE_API_KEY
+pnpm exec wrangler secret put AV_API_KEY
 pnpm deploy
 pnpm backfill --remote
 ```

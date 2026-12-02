@@ -17,7 +17,7 @@ export class AlphaVantage implements ReferenceSource {
     private readonly key: string,
     private readonly fetchFn: typeof fetch = (i, init) => fetch(i, init),
   ) {
-    if (!key) throw new Error('ALPHAVANTAGE_API_KEY is not set');
+    if (!key) throw new Error('AV_API_KEY is not set');
   }
 
   async dailyBars(symbol: string): Promise<Bar[]> {
