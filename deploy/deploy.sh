@@ -6,7 +6,7 @@
 # Reads from .env: VPS_HOST, CG_API_KEY, AV_API_KEY, and optionally WEB_DOMAIN and PORT.
 # Secrets are piped over SSH into a mode-600 env file and never printed.
 # The VPS is shared: this only touches weekend-oracle-* units, ~/weekend-oracle and
-# /etc/caddy/conf.d/weekend-oracle.caddy.
+# /etc/caddy/conf.d/weekend-oracle.caddy and /var/www/weekend-oracle (the UI).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -22,6 +22,12 @@ DIR=/home/$USER_NAME/weekend-oracle
 
 ssh "$VPS_HOST" "mkdir -p $DIR/data"
 scp -q dist/tick.mjs dist/server.mjs dist/backfill.mjs "$VPS_HOST:$DIR/"
+
+# UI: static files served by Caddy (which cannot read inside the home directory)
+WEB_ROOT=/var/www/weekend-oracle
+ssh "$VPS_HOST" "rm -rf $DIR/web"
+scp -q -r dist/web "$VPS_HOST:$DIR/web"
+ssh "$VPS_HOST" "sudo mkdir -p $WEB_ROOT && sudo rsync -a --delete $DIR/web/ $WEB_ROOT/ && sudo chmod -R a+rX $WEB_ROOT"
 
 {
   echo "CG_API_KEY=$(get CG_API_KEY)"
@@ -80,7 +86,14 @@ EOF
 ssh "$VPS_HOST" "sudo tee /etc/caddy/conf.d/weekend-oracle.caddy >/dev/null" <<EOF
 $DOMAIN {
   encode zstd gzip
-  reverse_proxy 127.0.0.1:$PORT
+  handle /api/* {
+    reverse_proxy 127.0.0.1:$PORT
+  }
+  handle {
+    root * $WEB_ROOT
+    try_files {path} /index.html
+    file_server
+  }
 }
 EOF
 ssh "$VPS_HOST" "sudo caddy validate --config /etc/caddy/Caddyfile >/dev/null 2>&1 \
@@ -98,11 +111,13 @@ if [ "${1:-}" = "--backfill" ]; then
   ssh "$VPS_HOST" "cd $DIR && node --env-file=app.env backfill.mjs | grep -v 'hourly points$'"
 fi
 
-# health check: the API answers through Caddy with a valid certificate
-for i in 1 2 3 4 5 6; do
-  code=$(curl -s -o /dev/null -w '%{http_code}' -m 15 "https://$DOMAIN/api/status" || true)
-  [ "$code" = 200 ] && break
-  sleep 5
+# health check: UI and API answer through Caddy with a valid certificate
+for path in / /api/status; do
+  for i in 1 2 3 4 5 6; do
+    code=$(curl -s -o /dev/null -w '%{http_code}' -m 15 "https://$DOMAIN$path" || true)
+    [ "$code" = 200 ] && break
+    sleep 5
+  done
+  [ "$code" = 200 ] || { echo "health check failed: https://$DOMAIN$path -> $code" >&2; exit 1; }
 done
-[ "$code" = 200 ] || { echo "health check failed: https://$DOMAIN/api/status -> $code" >&2; exit 1; }
-echo "deployed and healthy: https://$DOMAIN/api/status"
+echo "deployed and healthy: https://$DOMAIN (API: /api/status)"

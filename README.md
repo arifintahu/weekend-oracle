@@ -10,7 +10,7 @@ timestamped forecasts before each open and scores them afterwards.
 
 **All work in this repository is new, built for the Long Tail hackathon from 1 Dec 2026.**
 
-Live API: https://weekend-oracle.arifintahu.com/api/status
+Live: https://weekend-oracle.arifintahu.com (API: `/api/status`)
 
 Status: collector, forecast logger and scorer are done. The web UI (gauge, backtest, scorecard,
 wallet view) is in progress.
@@ -85,6 +85,7 @@ pnpm backfill                 # 90 days of hourly token prices into data/weekend
 pnpm backfill --refs          # same, plus reference bars (22 Alpha Vantage calls)
 pnpm tick                     # one collect / forecast / score run
 pnpm start                    # API on http://127.0.0.1:8787
+pnpm dev:web                  # UI on http://localhost:5173 (React + Vite, proxies /api)
 curl localhost:8787/api/status
 ```
 
@@ -97,7 +98,8 @@ pnpm run deploy               # every redeploy after that (safe to repeat)
 ```
 
 `deploy/deploy.sh` bundles `dist/`, copies it to `~/weekend-oracle`, writes the env file
-(mode 600), installs the 30-minute tick timer, the API service and the Caddy site, and ends with
+(mode 600), installs the 30-minute tick timer and the API service, copies the UI to `/var/www/weekend-oracle`,
+writes the Caddy site (UI at `/`, API at `/api/*`), and ends with
 an HTTPS health check. It needs bash, ssh and scp (Git Bash on Windows). Logs on the host:
 `journalctl -u weekend-oracle-tick -u weekend-oracle-web`.
 
