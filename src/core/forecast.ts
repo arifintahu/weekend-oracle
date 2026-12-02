@@ -40,7 +40,8 @@ export function confidence(x: {
   leadMinutes: number;
   priceAgeSec: number;
 }): Confidence {
-  if (x.depthUsd === null || x.priceAgeSec > 2 * 3600) return 'low';
+  // too little liquidity to trust the price at all, however close the open is
+  if (x.depthUsd === null || x.depthUsd < 10_000 || x.priceAgeSec > 2 * 3600) return 'low';
   const depthPts = x.depthUsd >= 50_000 ? 2 : x.depthUsd >= 10_000 ? 1 : 0;
   const leadPts = x.leadMinutes <= 9 * 60 ? 2 : x.leadMinutes <= 15 * 60 ? 1 : 0;
   const pts = depthPts + leadPts;

@@ -61,6 +61,9 @@ describe('confidence', () => {
   it('mixed inputs are medium', () => {
     expect(confidence({ depthUsd: 60_000, leadMinutes: 1590, priceAgeSec: 600 })).toBe('medium');
   });
+  it('depth under $10k is low even right before the open', () => {
+    expect(confidence({ depthUsd: 66, leadMinutes: 510, priceAgeSec: 600 })).toBe('low');
+  });
   it('a stale price or unknown depth is low', () => {
     expect(confidence({ depthUsd: 60_000, leadMinutes: 60, priceAgeSec: 3 * 3600 })).toBe('low');
     expect(confidence({ depthUsd: null, leadMinutes: 60, priceAgeSec: 60 })).toBe('low');

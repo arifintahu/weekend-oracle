@@ -1,85 +1,81 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type MouseEvent } from 'react';
+import { BacktestPage } from './pages/Backtest';
+import { LivePage } from './pages/Live';
 
-interface Status {
-  counts: {
-    tokens: number;
-    price_points: number;
-    ref_bars: number;
-    forecasts: number;
-    scored: number;
+const PAGES = [
+  { path: '/', label: 'Live', title: 'Live', Page: LivePage },
+  { path: '/backtest', label: 'Backtest', title: 'Backtest', Page: BacktestPage },
+];
+
+function usePath() {
+  const [path, setPath] = useState(location.pathname);
+  useEffect(() => {
+    const on = () => setPath(location.pathname);
+    addEventListener('popstate', on);
+    return () => removeEventListener('popstate', on);
+  }, []);
+  const go = (e: MouseEvent<HTMLAnchorElement>, to: string) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    e.preventDefault();
+    if (to !== location.pathname) history.pushState(null, '', to);
+    setPath(to);
+    scrollTo(0, 0);
+    document.getElementById('main')?.focus();
   };
-  recent_runs: { at: string; task: string; ok: number; detail: string }[];
+  return { path, go };
 }
 
-const fmt = new Intl.NumberFormat('en-US');
-
 export function App() {
-  const [status, setStatus] = useState<Status | null>(null);
-  const [error, setError] = useState(false);
-
+  const { path, go } = usePath();
+  const page = PAGES.find((p) => p.path === path) ?? PAGES[0]!;
   useEffect(() => {
-    fetch('/api/status')
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then(setStatus)
-      .catch(() => setError(true));
-  }, []);
-
-  const lastTick = status?.recent_runs[0]?.at;
+    document.title = `${page.title} · Weekend Oracle`;
+  }, [page]);
 
   return (
     <>
-      <main>
-        <header>
-          <h1>Weekend Oracle</h1>
-          <p className="lede">
-            US stocks close Friday and reopen Monday. Their tokenized versions on Solana trade all
-            weekend. Does the weekend token price predict Monday&apos;s open, and how early can you
-            trust it?
-          </p>
-        </header>
+      <a className="skip" href="#main">
+        Skip to content
+      </a>
+      <header className="topbar">
+        <div className="wrap topbar-row">
+          <a className="brand" href="/" onClick={(e) => go(e, '/')}>
+            <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+              <circle cx="14" cy="14" r="13" fill="none" stroke="currentColor" strokeWidth="1.5" />
+              <path d="M17.5 6.5a8 8 0 1 0 0 15a6.2 6.2 0 1 1 0-15z" fill="currentColor" />
+            </svg>
+            <span>Weekend Oracle</span>
+          </a>
+          <nav aria-label="Main" className="nav">
+            {PAGES.map((p) => (
+              <a
+                key={p.path}
+                href={p.path}
+                onClick={(e) => go(e, p.path)}
+                aria-current={p === page ? 'page' : undefined}
+              >
+                {p.label}
+              </a>
+            ))}
+          </nav>
+        </div>
+      </header>
 
-        <section aria-labelledby="collector">
-          <h2 id="collector">Collector</h2>
-          {error && <p role="alert">Status is unavailable right now.</p>}
-          {!status && !error && <p aria-live="polite">Loading…</p>}
-          {status && (
-            <>
-              <dl className="stats">
-                <div>
-                  <dt>Solana tokens tracked</dt>
-                  <dd>{fmt.format(status.counts.tokens)}</dd>
-                </div>
-                <div>
-                  <dt>Price points</dt>
-                  <dd>{fmt.format(status.counts.price_points)}</dd>
-                </div>
-                <div>
-                  <dt>Forecasts logged</dt>
-                  <dd>{fmt.format(status.counts.forecasts)}</dd>
-                </div>
-                <div>
-                  <dt>Forecasts scored</dt>
-                  <dd>{fmt.format(status.counts.scored)}</dd>
-                </div>
-              </dl>
-              <p className="muted">
-                Last run: {lastTick ? `${lastTick} UTC` : 'none yet'}. First live forecasts: Sun 6
-                Dec 12:00 UTC, before the Mon 7 Dec open.
-              </p>
-            </>
-          )}
-        </section>
+      <main id="main" tabIndex={-1} className="wrap">
+        <page.Page />
       </main>
 
-      <footer>
-        <p>
-          Data by{' '}
-          <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">
-            CoinGecko API
-          </a>
-          . Reference prices: Alpha Vantage.
-        </p>
-        <p>Not financial advice. Small sample: about 12 weekends of history.</p>
+      <footer className="footer">
+        <div className="wrap footer-row">
+          <span>
+            Data by{' '}
+            <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">
+              CoinGecko API
+            </a>{' '}
+            · Reference prices: Alpha Vantage
+          </span>
+          <span>Not financial advice. Small sample: about 12 weekends of history.</span>
+        </div>
       </footer>
     </>
   );

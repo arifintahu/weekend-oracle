@@ -42,8 +42,8 @@ A heuristic, not a calibrated probability:
 - **Depth**: Solana DEX cost to move the price 2%, the mean of up and down, summed over markets.
   ≥ $50k scores 2 points, ≥ $10k scores 1.
 - **Lead time**: ≤ 9 h before the open scores 2 points, ≤ 15 h scores 1.
-- 3–4 points is `high`, 2 is `medium`, otherwise `low`. A price older than 2 h, or no measurable
-  Solana depth, is always `low`.
+- 3–4 points is `high`, 2 is `medium`, otherwise `low`. A price older than 2 h, or Solana depth
+  under $10k (or none), is always `low`.
 
 ## How the CoinGecko API is used
 
@@ -84,9 +84,9 @@ cp .env.example .env          # fill in CG_API_KEY and AV_API_KEY
 pnpm backfill                 # 90 days of hourly token prices into data/weekend-oracle.db
 pnpm backfill --refs          # same, plus reference bars (22 Alpha Vantage calls)
 pnpm tick                     # one collect / forecast / score run
-pnpm start                    # API on http://127.0.0.1:8787
+pnpm start                    # API on http://127.0.0.1:8797
 pnpm dev:web                  # UI on http://localhost:5173 (React + Vite, proxies /api)
-curl localhost:8787/api/status
+curl localhost:8797/api/status
 ```
 
 Deploy (any Linux host with Node 22.13+, systemd and Caddy that imports
