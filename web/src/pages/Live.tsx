@@ -162,17 +162,19 @@ function TokenCard({ t }: { t: LiveToken }) {
       : null;
   return (
     <li className="card token">
-      <div className="row-between">
-        <div>
-          <div className="token-symbol">{t.symbol}</div>
-          <div className="muted small">{t.stockName}</div>
+      <div>
+        <div className="token-head">
+          <span className="token-symbol">{t.symbol}</span>
+          <span className="pill">{ISSUERS[t.issuer] ?? t.issuer}</span>
         </div>
-        <span className="pill">{ISSUERS[t.issuer] ?? t.issuer}</span>
+        <div className="token-name muted small" title={t.stockName}>
+          {t.stockName}
+        </div>
       </div>
       <Gap value={t.implied!} size="lg" />
       {t.real !== null && (
-        <div className="small">
-          Real gap <Gap value={t.real} />{' '}
+        <div className="token-real small">
+          Real gap <Gap value={t.real} />
           {hit !== null && (
             <span className={hit ? 'tag ok' : 'tag miss'}>
               {hit ? 'Direction right' : 'Direction wrong'}
@@ -180,17 +182,23 @@ function TokenCard({ t }: { t: LiveToken }) {
           )}
         </div>
       )}
-      <div className="row-between small muted">
-        <span>
-          Confidence <strong className="fg">{t.confidence ?? '—'}</strong>{' '}
-          {t.confidence && (
-            <span aria-hidden="true" className="dots">
-              {DOTS[t.confidence]}
-            </span>
-          )}
-        </span>
-        <span className="mono">{t.depthUsd ? `${usd(t.depthUsd)} depth` : 'no DEX depth'}</span>
-      </div>
+      <dl className="token-foot small">
+        <div>
+          <dt>Confidence</dt>
+          <dd>
+            <strong className="fg">{t.confidence ?? '—'}</strong>
+            {t.confidence && (
+              <span aria-hidden="true" className="dots">
+                {DOTS[t.confidence]}
+              </span>
+            )}
+          </dd>
+        </div>
+        <div>
+          <dt>Solana depth (2%)</dt>
+          <dd className="mono">{t.depthUsd ? usd(t.depthUsd) : 'none'}</dd>
+        </div>
+      </dl>
     </li>
   );
 }
