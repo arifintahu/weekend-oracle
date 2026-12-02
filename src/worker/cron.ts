@@ -2,17 +2,14 @@ import { CoinGecko } from './coingecko';
 import {
   collectLiquidity,
   collectPrices,
-  collectReference,
   logForecasts,
   refreshUniverse,
   scoreForecasts,
 } from './jobs';
-import { AlphaVantage } from './reference';
 
 export interface Env {
   DB: D1Database;
   CG_API_KEY: string;
-  AV_API_KEY?: string;
 }
 
 // One tick every 30 minutes. Jobs run in order; one failing does not stop the rest.
@@ -46,9 +43,6 @@ export async function runTick(env: Env, scheduledMs: number) {
   await run('prices', () => collectPrices(db, cg));
   if (minute < 30) await run('liquidity', () => collectLiquidity(db, cg, now));
   await run('forecast', () => logForecasts(db, now));
-  if (env.AV_API_KEY) {
-    const ref = new AlphaVantage(env.AV_API_KEY);
-    await run('reference', () => collectReference(db, ref, now));
-  }
+  // reference bars are written by scripts/refs.ts on the VPS (Alpha Vantage throttles Cloudflare IPs)
   await run('score', () => scoreForecasts(db, now));
 }

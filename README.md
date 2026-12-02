@@ -67,9 +67,11 @@ Data by CoinGecko API ([attribution guide](https://brand.coingecko.com/resources
 ## Reference prices
 
 The official Friday close and Monday open come from [Alpha Vantage](https://www.alphavantage.co)
-`TIME_SERIES_DAILY` (free tier, 25 requests/day). The Worker keeps a daily call budget in D1. The
-source can be swapped through the `ReferenceSource` interface in `src/worker/reference.ts`. Only
-derived gaps are shown publicly.
+`TIME_SERIES_DAILY` (free tier, 25 requests/day). Alpha Vantage throttles requests from
+Cloudflare's shared IPs, so this job runs on a small VPS instead: `scripts/refs.ts` is bundled to
+one file and run by a systemd timer at 22:30 UTC on weekdays. It fetches all 22 symbols and upserts
+the bars into D1 through the Cloudflare REST API. The source can be swapped through the
+`ReferenceSource` interface in `src/worker/reference.ts`. Only derived gaps are shown publicly.
 
 ## Setup
 
@@ -92,9 +94,9 @@ Deploy:
 pnpm exec wrangler d1 create weekend-oracle   # put the id in wrangler.jsonc
 pnpm db:migrate:remote
 pnpm exec wrangler secret put CG_API_KEY
-pnpm exec wrangler secret put AV_API_KEY
 pnpm run deploy
 pnpm backfill --remote
+pnpm deploy:refs          # VPS job; needs VPS_HOST, AV_API_KEY, CLOUDFLARE_API_TOKEN in .env
 ```
 
 Checks: `pnpm lint` (ESLint and tsc), `pnpm test` (Vitest: calendar, gap, forecast slots, confidence,

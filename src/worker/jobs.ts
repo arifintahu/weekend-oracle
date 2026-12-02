@@ -1,17 +1,10 @@
 // Collector, forecast logger and scorer. Each job reads/writes D1 and is called from cron.ts.
 
-import {
-  isTradingDay,
-  mondayNear,
-  pairsFromBars,
-  sessionClose,
-  weekendForMonday,
-} from './calendar';
+import { mondayNear, pairsFromBars, weekendForMonday } from './calendar';
 import type { CoinGecko } from './coingecko';
 import { insertMany } from './db';
 import { confidence, dueSlots, type Slot } from './forecast';
 import { impliedGap, priceAt, realGap } from './gap';
-import type { ReferenceSource } from './reference';
 import { scoreForecast } from './score';
 import { UNIVERSE } from './universe';
 
@@ -139,63 +132,6 @@ export async function logForecasts(db: D1Database, now: number) {
     rows,
   );
   return `${due.join(',')}: ${rows.length} forecasts`;
-}
-
-// Most recent trading day whose session closed at least an hour before `now`.
-export function lastCompletedSession(now: number): string {
-  for (let d = 0; d < 10; d++) {
-    const ymd = new Date((now - d * 86400) * 1000).toISOString().slice(0, 10);
-    const close = isTradingDay(ymd) ? sessionClose(ymd) : null;
-    if (close !== null && close + 3600 <= now) return ymd;
-  }
-  throw new Error('no completed session in 10 days');
-}
-
-async function takeBudget(db: D1Database, provider: string, now: number, limit: number) {
-  const day = new Date(now * 1000).toISOString().slice(0, 10);
-  const r = await db
-    .prepare(
-      `INSERT INTO api_budget (provider, day, calls) VALUES (?1, ?2, 1)
-       ON CONFLICT(provider, day) DO UPDATE SET calls = calls + 1 WHERE calls < ?3
-       RETURNING calls`,
-    )
-    .bind(provider, day, limit)
-    .first<{ calls: number }>();
-  return r !== null;
-}
-
-// Fetch bars for the symbols that are furthest behind, within the provider's daily budget.
-export async function collectReference(
-  db: D1Database,
-  ref: ReferenceSource,
-  now: number,
-  opts = { perTick: 3, perDay: 24 },
-) {
-  const want = lastCompletedSession(now);
-  const behind = (
-    await db
-      .prepare(
-        `SELECT s.ref_symbol AS symbol, MAX(b.date) AS latest FROM stocks s
-         LEFT JOIN ref_bars b ON b.symbol = s.ref_symbol
-         GROUP BY s.ref_symbol HAVING latest IS NULL OR latest < ? ORDER BY latest LIMIT ?`,
-      )
-      .bind(want, opts.perTick)
-      .all<{ symbol: string }>()
-  ).results;
-  const done: string[] = [];
-  for (const { symbol } of behind) {
-    if (!(await takeBudget(db, ref.name, now, opts.perDay))) break;
-    const bars = await ref.dailyBars(symbol);
-    await insertMany(
-      db,
-      'INSERT INTO ref_bars (symbol, date, open, close, source, fetched_at)',
-      bars.map((b) => [symbol, b.date, b.open, b.close, ref.name, now]),
-      `ON CONFLICT(symbol, date) DO UPDATE SET open=excluded.open, close=excluded.close,
-         source=excluded.source, fetched_at=excluded.fetched_at`,
-    );
-    done.push(symbol);
-  }
-  return `want ${want}; fetched ${done.join(',') || 'none'}`;
 }
 
 export async function scoreForecasts(db: D1Database, now: number) {
