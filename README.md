@@ -10,7 +10,7 @@ timestamped forecasts before each open and scores them afterwards.
 
 **All work in this repository is new, built for the Long Tail hackathon from 1 Dec 2026.**
 
-Live API: https://43-163-88-73.sslip.io/api/status
+Live API: https://weekend-oracle.arifintahu.com/api/status
 
 Status: collector, forecast logger and scorer are done. The web UI (gauge, backtest, scorecard,
 wallet view) is in progress.
