@@ -27,16 +27,20 @@ export class AlphaVantage implements ReferenceSource {
     this.calls++;
     const res = await this.fetchFn(url);
     if (!res.ok) throw new Error(`Alpha Vantage ${res.status} for ${symbol}`);
-    return parseAlphaVantageDaily(await res.json(), symbol);
+    return parseAlphaVantageDaily(await res.json(), symbol, this.key);
   }
 }
 
-export function parseAlphaVantageDaily(body: unknown, symbol: string): Bar[] {
+// `secret` is scrubbed from the reply text, which ends up in the run log.
+export function parseAlphaVantageDaily(body: unknown, symbol: string, secret = ''): Bar[] {
   const series = (body as Record<string, unknown>)['Time Series (Daily)'] as
     Record<string, Record<string, string>> | undefined;
   if (!series) {
     // rate limit and error replies come back as 200 with Note / Information / Error Message
-    throw new Error(`Alpha Vantage returned no series for ${symbol}`);
+    const b = body as Record<string, unknown>;
+    let msg = String(b['Note'] ?? b['Information'] ?? b['Error Message'] ?? 'no message');
+    if (secret) msg = msg.replaceAll(secret, '<key>');
+    throw new Error(`Alpha Vantage returned no series for ${symbol}: ${msg.slice(0, 200)}`);
   }
   const bars: Bar[] = [];
   for (const [date, v] of Object.entries(series)) {

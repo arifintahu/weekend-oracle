@@ -18,6 +18,8 @@ describe('parseAlphaVantageDaily', () => {
     ]);
   });
   it('throws on a rate-limit reply instead of returning no bars', () => {
-    expect(() => parseAlphaVantageDaily({ Information: 'limit reached' }, 'IBM')).toThrow();
+    expect(() => parseAlphaVantageDaily({ Information: 'limit reached' }, 'IBM')).toThrow(
+      /IBM: limit reached/,
+    );
   });
 });
