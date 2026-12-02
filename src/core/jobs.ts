@@ -1,10 +1,11 @@
-// Collector, forecast logger and scorer. Each job reads/writes D1 and is called from cron.ts.
+// Collector, forecast logger and scorer. Each job reads/writes SQLite and is called from cron.ts.
 
 import { mondayNear, pairsFromBars, weekendForMonday } from './calendar';
 import type { CoinGecko } from './coingecko';
-import { insertMany } from './db';
+import { insertMany, type Db } from './db';
 import { confidence, dueSlots, type Slot } from './forecast';
 import { impliedGap, priceAt, realGap } from './gap';
+import type { ReferenceSource } from './reference';
 import { scoreForecast } from './score';
 import { UNIVERSE } from './universe';
 
@@ -14,10 +15,10 @@ interface TokenRow {
   mint: string;
 }
 
-const tokens = async (db: D1Database) =>
+const tokens = async (db: Db) =>
   (await db.prepare('SELECT id, stock_id, mint FROM tokens').all<TokenRow>()).results;
 
-export async function refreshUniverse(db: D1Database, cg: CoinGecko, now: number) {
+export async function refreshUniverse(db: Db, cg: CoinGecko, now: number) {
   const stocks: unknown[][] = [];
   const toks: unknown[][] = [];
   for (const { rwa, ref } of UNIVERSE) {
@@ -42,7 +43,7 @@ export async function refreshUniverse(db: D1Database, cg: CoinGecko, now: number
   return `${stocks.length} stocks, ${toks.length} tokens`;
 }
 
-export async function collectPrices(db: D1Database, cg: CoinGecko) {
+export async function collectPrices(db: Db, cg: CoinGecko) {
   const ids = (await tokens(db)).map((t) => t.id);
   if (ids.length === 0) return 'no tokens';
   const prices = await cg.prices(ids);
@@ -54,7 +55,7 @@ export async function collectPrices(db: D1Database, cg: CoinGecko) {
   return `${prices.size}/${ids.length} prices`;
 }
 
-export async function collectLiquidity(db: D1Database, cg: CoinGecko, now: number) {
+export async function collectLiquidity(db: Db, cg: CoinGecko, now: number) {
   const rows = await tokens(db);
   if (rows.length === 0) return 'no tokens';
   const pools = new Map((await cg.poolStats(rows.map((t) => t.mint))).map((p) => [p.mint, p]));
@@ -77,7 +78,7 @@ export async function collectLiquidity(db: D1Database, cg: CoinGecko, now: numbe
   return `${rows.length} tokens, ${depth.size} with depth`;
 }
 
-export async function logForecasts(db: D1Database, now: number) {
+export async function logForecasts(db: Db, now: number) {
   const monday = mondayNear(now);
   const w = monday ? weekendForMonday(monday) : null;
   if (!w) return 'no weekend';
@@ -134,7 +135,7 @@ export async function logForecasts(db: D1Database, now: number) {
   return `${due.join(',')}: ${rows.length} forecasts`;
 }
 
-export async function scoreForecasts(db: D1Database, now: number) {
+export async function scoreForecasts(db: Db, now: number) {
   const open = (
     await db
       .prepare(
@@ -187,4 +188,26 @@ export async function scoreForecasts(db: D1Database, now: number) {
     rows,
   );
   return `${rows.length}/${open.length} scored`;
+}
+
+// Daily bars for every symbol in the universe: 22 calls, under Alpha Vantage's 25/day free limit.
+export async function collectReference(db: Db, ref: ReferenceSource, now: number) {
+  const failed: string[] = [];
+  for (const [i, { ref: symbol }] of UNIVERSE.entries()) {
+    if (i > 0) await new Promise((r) => setTimeout(r, 1500)); // about 1 request/s allowed
+    try {
+      const bars = await ref.dailyBars(symbol);
+      await insertMany(
+        db,
+        'INSERT INTO ref_bars (symbol, date, open, close, source, fetched_at)',
+        bars.map((b) => [symbol, b.date, b.open, b.close, ref.name, now]),
+        `ON CONFLICT(symbol, date) DO UPDATE SET open=excluded.open, close=excluded.close,
+           source=excluded.source, fetched_at=excluded.fetched_at`,
+      );
+    } catch (e) {
+      failed.push(`${symbol} (${(e as Error).message})`);
+    }
+  }
+  if (failed.length === UNIVERSE.length) throw new Error(`all symbols failed: ${failed[0]}`);
+  return `${UNIVERSE.length - failed.length}/${UNIVERSE.length} symbols${failed.length ? `; failed ${failed.join(', ')}` : ''}`;
 }

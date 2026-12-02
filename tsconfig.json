@@ -4,12 +4,12 @@
     "module": "esnext",
     "moduleResolution": "bundler",
     "lib": ["es2024"],
-    "types": ["@cloudflare/workers-types", "@types/node"],
+    "types": ["@types/node"],
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "noEmit": true,
     "skipLibCheck": true,
     "isolatedModules": true
   },
-  "include": ["src", "test", "scripts"]
+  "include": ["src", "test"]
 }

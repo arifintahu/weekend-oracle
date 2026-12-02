@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { weekendForMonday } from '../src/worker/calendar';
-import { confidence, dueSlots, slotTimes } from '../src/worker/forecast';
-import { impliedGap, priceAt, realGap } from '../src/worker/gap';
-import { scoreForecast } from '../src/worker/score';
+import { weekendForMonday } from '../src/core/calendar';
+import { confidence, dueSlots, slotTimes } from '../src/core/forecast';
+import { impliedGap, priceAt, realGap } from '../src/core/gap';
+import { scoreForecast } from '../src/core/score';
 
 const t = (s: string) => Date.parse(s) / 1000;
 

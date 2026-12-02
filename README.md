@@ -10,23 +10,25 @@ timestamped forecasts before each open and scores them afterwards.
 
 **All work in this repository is new, built for the Long Tail hackathon from 1 Dec 2026.**
 
+Live API: https://43-163-88-73.sslip.io/api/status
+
 Status: collector, forecast logger and scorer are done. The web UI (gauge, backtest, scorecard,
 wallet view) is in progress.
 
 ## How it works
 
-1. **Collector** (Cloudflare Worker cron, every 30 min): token prices for 61 Solana tokens across
-   22 US stocks and ETFs, Solana liquidity every hour, and official daily open/close bars from the
-   reference source.
+1. **Collector** (a Node tick run every 30 min by a systemd timer, data in SQLite): token prices
+   for 61 Solana tokens across 22 US stocks and ETFs, Solana liquidity every hour, and official
+   daily open/close bars from the reference source on weekdays at 22:30 UTC.
 2. **Forecast logger**: at Sun 12:00 UTC, Mon 00:00 UTC, Mon 06:00 UTC and 60 minutes before the
    open, it writes one forecast per token: `implied gap = token price now / token price at Friday
-   close - 1`, plus a confidence label. The `forecasts` table is append-only, enforced by database
+close - 1`, plus a confidence label. The `forecasts` table is append-only, enforced by database
    triggers.
 3. **Scorer**: after the open, each forecast is scored against the real gap
    (`Monday open / Friday close - 1`).
 
 Calendar: open and close times come from an NYSE holiday and early-close table with US DST rules
-(`src/worker/calendar.ts`). A weekend is scored only when the reference data has consecutive Friday
+(`src/core/calendar.ts`). A weekend is scored only when the reference data has consecutive Friday
 and Monday bars and both are full trading days in the table. Early closes (such as 27 Nov 2026,
 13:00 ET) use the early close time.
 
@@ -45,15 +47,15 @@ A heuristic, not a calibrated probability:
 
 ## How the CoinGecko API is used
 
-| Endpoint | Drives |
-|---|---|
-| `GET /rwas/{id}?tokens=true` | Universe: tokens per stock, issuer, Solana mint (`platforms.solana`) |
-| `GET /simple/price` | Live token price every 30 min (one batched call) |
-| `GET /coins/{id}/market_chart?interval=hourly&days=90` | 90-day hourly backfill, weekends included |
-| `GET /onchain/networks/solana/tokens/multi/{mints}` | Solana pool reserve and 24h volume per mint |
-| `GET /rwas/{id}/tickers?depth=true` | 2% depth (`cost_to_move_up_usd` / `cost_to_move_down_usd`) of Solana markets |
+| Endpoint                                               | Drives                                                                       |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| `GET /rwas/{id}?tokens=true`                           | Universe: tokens per stock, issuer, Solana mint (`platforms.solana`)         |
+| `GET /simple/price`                                    | Live token price every 30 min (one batched call)                             |
+| `GET /coins/{id}/market_chart?interval=hourly&days=90` | 90-day hourly backfill, weekends included                                    |
+| `GET /onchain/networks/solana/tokens/multi/{mints}`    | Solana pool reserve and 24h volume per mint                                  |
+| `GET /rwas/{id}/tickers?depth=true`                    | 2% depth (`cost_to_move_up_usd` / `cost_to_move_down_usd`) of Solana markets |
 
-The key is used only by the Worker and the backfill script, sent as the `x-cg-pro-api-key` header.
+The key is used only by the server-side tick and backfill, sent as the `x-cg-pro-api-key` header.
 Public routes serve only derived numbers (gaps, scores, labels), never raw CoinGecko responses.
 Data by CoinGecko API ([attribution guide](https://brand.coingecko.com/resources/attribution-guide)).
 
@@ -67,40 +69,33 @@ Data by CoinGecko API ([attribution guide](https://brand.coingecko.com/resources
 ## Reference prices
 
 The official Friday close and Monday open come from [Alpha Vantage](https://www.alphavantage.co)
-`TIME_SERIES_DAILY` (free tier, 25 requests/day). Alpha Vantage throttles requests from
-Cloudflare's shared IPs, so this job runs on a small VPS instead: `scripts/refs.ts` is bundled to
-one file and run by a systemd timer at 22:30 UTC on weekdays. It fetches all 22 symbols and upserts
-the bars into D1 through the Cloudflare REST API. The source can be swapped through the
-`ReferenceSource` interface in `src/worker/reference.ts`. Only derived gaps are shown publicly.
+`TIME_SERIES_DAILY` (free tier, 25 requests/day), fetched for all 22 symbols once each weekday
+at 22:30 UTC. The source can be swapped through the `ReferenceSource` interface in
+`src/core/reference.ts`. Only derived gaps are shown publicly.
 
 ## Setup
 
-Requirements: Node 22+, pnpm, a Cloudflare account (free plan works), a CoinGecko API key, and an
-Alpha Vantage key.
+Requirements: Node 22.13+ (uses the built-in `node:sqlite`), pnpm, a CoinGecko API key, and an
+Alpha Vantage key. No database server or cloud account is needed.
 
 ```sh
 pnpm install
-cp .env.example .env              # fill in the keys (used by the backfill script)
-cp .dev.vars.example .dev.vars    # same keys, for wrangler dev
-pnpm db:migrate:local
-pnpm backfill                     # 90 days of hourly prices (+ reference bars) into local D1
-pnpm dev                          # then: curl "localhost:8787/cdn-cgi/handler/scheduled"
+cp .env.example .env          # fill in CG_API_KEY and AV_API_KEY
+pnpm backfill                 # 90 days of hourly token prices into data/weekend-oracle.db
+pnpm backfill --refs          # same, plus reference bars (22 Alpha Vantage calls)
+pnpm tick                     # one collect / forecast / score run
+pnpm start                    # API on http://127.0.0.1:8787
 curl localhost:8787/api/status
 ```
 
-Deploy:
-
-```sh
-pnpm exec wrangler d1 create weekend-oracle   # put the id in wrangler.jsonc
-pnpm db:migrate:remote
-pnpm exec wrangler secret put CG_API_KEY
-pnpm run deploy
-pnpm backfill --remote
-pnpm deploy:refs          # VPS job; needs VPS_HOST, AV_API_KEY, VPS_D1_TOKEN in .env
-```
+Deploy (any Linux host with Node 22.13+, systemd and Caddy): set `VPS_HOST` in `.env`, then
+`pnpm run deploy`. It bundles `dist/`, copies it to `~/weekend-oracle`, writes the env file
+(mode 600), and installs a 30-minute tick timer, the API service, and a Caddy site with HTTPS. Run
+`node --env-file=app.env backfill.mjs` on the host once.
 
 Checks: `pnpm lint` (ESLint and tsc), `pnpm test` (Vitest: calendar, gap, forecast slots, confidence,
-scoring, reference parsing), `pnpm build` (wrangler dry-run bundle).
+scoring, reference parsing, and the forecast-and-score flow on an in-memory SQLite database),
+`pnpm build` (esbuild bundles).
 
 ## Pilot caveats
 
@@ -116,6 +111,3 @@ signal is the market factor. The backtest page will report error bars and an SPY
   may be undercounted.
 - Ondo tokens show little or no Solana DEX liquidity, so they are labelled `low`.
 - The NYSE calendar table covers 2026–2027.
-- On the Workers Free plan, D1 allows 100k row writes and 5M row reads per day. The 90-day
-  backfill writes about 112k rows, so it uses up a day's write quota on its own: run it on a fresh
-  day, or on the Paid plan. Normal collection writes about 5k rows a day.

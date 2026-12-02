@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseAlphaVantageDaily } from '../src/worker/reference';
+import { parseAlphaVantageDaily } from '../src/core/reference';
 
 describe('parseAlphaVantageDaily', () => {
   it('parses and sorts daily bars', () => {

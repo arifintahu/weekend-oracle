@@ -6,7 +6,7 @@ import {
   sessionClose,
   sessionOpen,
   weekendForMonday,
-} from '../src/worker/calendar';
+} from '../src/core/calendar';
 
 const iso = (sec: number) => new Date(sec * 1000).toISOString();
 
