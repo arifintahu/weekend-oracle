@@ -96,7 +96,7 @@ pnpm db:migrate:remote
 pnpm exec wrangler secret put CG_API_KEY
 pnpm run deploy
 pnpm backfill --remote
-pnpm deploy:refs          # VPS job; needs VPS_HOST, AV_API_KEY, CLOUDFLARE_API_TOKEN in .env
+pnpm deploy:refs          # VPS job; needs VPS_HOST, AV_API_KEY, VPS_D1_TOKEN in .env
 ```
 
 Checks: `pnpm lint` (ESLint and tsc), `pnpm test` (Vitest: calendar, gap, forecast slots, confidence,
@@ -116,3 +116,6 @@ signal is the market factor. The backtest page will report error bars and an SPY
   may be undercounted.
 - Ondo tokens show little or no Solana DEX liquidity, so they are labelled `low`.
 - The NYSE calendar table covers 2026–2027.
+- On the Workers Free plan, D1 allows 100k row writes and 5M row reads per day. The 90-day
+  backfill writes about 112k rows, so it uses up a day's write quota on its own: run it on a fresh
+  day, or on the Paid plan. Normal collection writes about 5k rows a day.

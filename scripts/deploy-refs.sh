@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Install or update the reference-bars job on the VPS (see scripts/refs.ts).
-# Reads VPS_HOST, AV_API_KEY and CLOUDFLARE_API_TOKEN from .env; secrets are piped over SSH
+# Reads VPS_HOST, AV_API_KEY and VPS_D1_TOKEN from .env (not named CLOUDFLARE_API_TOKEN
+# there, because wrangler would pick it up locally); secrets are piped over SSH
 # into a mode-600 file on the VPS and never printed.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -8,7 +9,7 @@ cd "$(dirname "$0")/.."
 get() { sed -n "s/^$1=//p" .env | tr -d '\r\n'; }
 VPS_HOST=$(get VPS_HOST)
 [ -n "$VPS_HOST" ] || { echo "VPS_HOST missing in .env" >&2; exit 1; }
-for k in AV_API_KEY CLOUDFLARE_API_TOKEN; do
+for k in AV_API_KEY VPS_D1_TOKEN; do
   [ -n "$(get "$k")" ] || { echo "$k missing in .env" >&2; exit 1; }
 done
 ACCOUNT_ID=bd7ea8dae7b5fd2b4943de7e074352c5
@@ -21,7 +22,7 @@ scp -q dist/refs.mjs "$VPS_HOST:$DIR/refs.mjs"
 # env file: written from stdin with umask 077
 {
   echo "AV_API_KEY=$(get AV_API_KEY)"
-  echo "CLOUDFLARE_API_TOKEN=$(get CLOUDFLARE_API_TOKEN)"
+  echo "CLOUDFLARE_API_TOKEN=$(get VPS_D1_TOKEN)"
   echo "CLOUDFLARE_ACCOUNT_ID=$ACCOUNT_ID"
   echo "D1_DATABASE_ID=$DB_ID"
 } | ssh "$VPS_HOST" "umask 077 && cat > $DIR/refs.env"
