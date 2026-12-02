@@ -7,8 +7,7 @@
     {
       "binding": "DB",
       "database_name": "weekend-oracle",
-      // replace with the id printed by `wrangler d1 create weekend-oracle`
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "8af77577-b287-48a3-9af2-cbb9e86052aa",
       "migrations_dir": "migrations"
     }
   ],
