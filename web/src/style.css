@@ -600,6 +600,15 @@ tbody th {
   flex-wrap: wrap;
   gap: 10px;
 }
+.samples {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+.btn.sample {
+  font-size: 0.875rem;
+}
 .address-form {
   display: flex;
   flex-direction: column;

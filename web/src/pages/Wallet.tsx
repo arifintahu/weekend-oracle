@@ -34,6 +34,14 @@ type State =
 const signedUsd = (x: number) => `${x >= 0 ? '+' : '−'}${usd(Math.abs(x))}`;
 const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 
+// Public Solana wallets that held tracked tokenized stocks on 2 Dec 2026 (from CoinGecko's
+// top-holder data), so anyone can try the view without a wallet of their own.
+const SAMPLES = [
+  { label: 'Large xStocks holder', address: 'S7vYFFWH6BjJyEsdrPQpqpYTqLTrPRK6KW3VwsJuRaS' },
+  { label: 'Backpack + xStocks mix', address: 'EPzqisGz8Q9s1tLrgTXp8QZfdQSGwxLLFS998mr8d4v5' },
+  { label: 'Small Ondo holder', address: 'EP8wkp2QEqGT6rZL9JyCXqdV3VcLWyqfR7PgeNdsSMmv' },
+];
+
 export function WalletPage() {
   const wallets = useSolanaWallets();
   const [input, setInput] = useState('');
@@ -112,6 +120,25 @@ export function WalletPage() {
             by value are checked.
           </p>
         </form>
+        <div className="samples" role="group" aria-labelledby="samples-label">
+          <span id="samples-label" className="muted small">
+            No wallet? Try a sample:
+          </span>
+          {SAMPLES.map((s) => (
+            <button
+              key={s.address}
+              type="button"
+              className="btn sample"
+              disabled={state.s === 'loading'}
+              onClick={() => {
+                setInput(s.address);
+                look(s.address);
+              }}
+            >
+              {s.label} <span className="mono muted">{short(s.address)}</span>
+            </button>
+          ))}
+        </div>
         {state.s === 'error' && (
           <p role="alert" className="error">
             {state.msg}

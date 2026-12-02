@@ -17,6 +17,23 @@ the signal can be trusted, with 95% intervals and a market-factor control), **Sc
 logged forecast and its score), **My wallet** (read-only: the expected Monday move for the
 tokenized stocks a Solana wallet holds).
 
+## Screenshots
+
+**Live**: the implied Monday gap per token, the weekend tape for SPY with the four forecast
+checkpoints, and (on weekdays) last weekend's reads next to the gaps that happened.
+
+![Live page: weekend tape and implied Monday gap by token](docs/screenshots/live.png)
+
+**Backtest**: how early the weekend price can be trusted, with 95% intervals, a minus-market (SPY)
+control and results by issuer.
+
+![Backtest page: trust curve with 95% intervals and results by issuer](docs/screenshots/backtest.png)
+
+**My wallet**: a read-only view of the tokenized stocks a Solana wallet holds and the move their
+weekend price implies. Three sample wallets let anyone try it without a wallet of their own.
+
+![Wallet page: holdings with implied gap and expected move](docs/screenshots/wallet.png)
+
 ## How it works
 
 1. **Collector** (a Node tick run every 30 min by a systemd timer, data in SQLite): token prices
@@ -71,7 +88,7 @@ Data by CoinGecko API ([attribution guide](https://brand.coingecko.com/resources
 - Every tracked asset is a Solana SPL token (xStocks, Ondo and Backpack mints). Liquidity and depth
   come from Solana onchain pools and DEX markets.
 - Read-only wallet view: connect a Solana wallet (Wallet Standard: Phantom, Solflare, Backpack) or
-  paste an address. The server matches its holdings to the tracked Solana mints and shows each
+  paste an address, or pick one of three public sample wallets. The server matches its holdings to the tracked Solana mints and shows each
   one's implied Monday gap and expected dollar move. Only the public address is used; nothing is
   signed or stored. Lookups are cached for 5 minutes and rate limited (6 per minute per visitor,
   300 per hour overall).
