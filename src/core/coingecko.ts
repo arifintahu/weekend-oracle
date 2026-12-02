@@ -1,4 +1,5 @@
 // CoinGecko Pro API client. Server-side only: the key is sent as a header and never logged.
+import type { Balance } from './wallet';
 
 const BASE = 'https://pro-api.coingecko.com/api/v3';
 
@@ -151,6 +152,14 @@ export class CoinGecko {
       out.set(mint, (out.get(mint) ?? 0) + (up + down) / 2);
     }
     return out;
+  }
+
+  // A Solana wallet's top 100 holdings by value. The caller validates the address.
+  async walletBalances(address: string): Promise<Balance[]> {
+    const d = await this.get<{ data: { attributes: { balances: Balance[] } } }>(
+      `/onchain/wallets/${encodeURIComponent(address)}/balances?networks=solana&per_page=100`,
+    );
+    return d.data.attributes.balances;
   }
 }
 

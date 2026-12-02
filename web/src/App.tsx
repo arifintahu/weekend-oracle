@@ -1,10 +1,14 @@
 import { useEffect, useState, type MouseEvent } from 'react';
 import { BacktestPage } from './pages/Backtest';
 import { LivePage } from './pages/Live';
+import { ScorecardPage } from './pages/Scorecard';
+import { WalletPage } from './pages/Wallet';
 
 const PAGES = [
   { path: '/', label: 'Live', title: 'Live', Page: LivePage },
   { path: '/backtest', label: 'Backtest', title: 'Backtest', Page: BacktestPage },
+  { path: '/scorecard', label: 'Scorecard', title: 'Scorecard', Page: ScorecardPage },
+  { path: '/wallet', label: 'My wallet', title: 'My wallet', Page: WalletPage },
 ];
 
 function usePath() {

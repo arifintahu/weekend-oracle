@@ -12,8 +12,10 @@ timestamped forecasts before each open and scores them afterwards.
 
 Live: https://weekend-oracle.arifintahu.com (API: `/api/status`)
 
-Status: collector, forecast logger and scorer are done. The web UI (gauge, backtest, scorecard,
-wallet view) is in progress.
+Pages: **Live** (implied Monday gap per token, weekend tape, countdown), **Backtest** (how early
+the signal can be trusted, with 95% intervals and a market-factor control), **Scorecard** (every
+logged forecast and its score), **My wallet** (read-only: the expected Monday move for the
+tokenized stocks a Solana wallet holds).
 
 ## How it works
 
@@ -26,6 +28,10 @@ close - 1`, plus a confidence label. The `forecasts` table is append-only, enfor
    triggers.
 3. **Scorer**: after the open, each forecast is scored against the real gap
    (`Monday open / Friday close - 1`).
+4. **Backtest**: the same reads replayed over 90 days of hourly prices. Correlation, direction hit
+   rate (gaps over 1%) and average error per checkpoint, issuer and token. 95% intervals resample
+   whole weekends, because tokens on one weekend move together. "Minus market" subtracts SPY's
+   gap from both sides, so only stock-specific moves count.
 
 Calendar: open and close times come from an NYSE holiday and early-close table with US DST rules
 (`src/core/calendar.ts`). A weekend is scored only when the reference data has consecutive Friday
@@ -54,8 +60,9 @@ A heuristic, not a calibrated probability:
 | `GET /coins/{id}/market_chart?interval=hourly&days=90` | 90-day hourly backfill, weekends included                                    |
 | `GET /onchain/networks/solana/tokens/multi/{mints}`    | Solana pool reserve and 24h volume per mint                                  |
 | `GET /rwas/{id}/tickers?depth=true`                    | 2% depth (`cost_to_move_up_usd` / `cost_to_move_down_usd`) of Solana markets |
+| `GET /onchain/wallets/{address}/balances`              | Wallet view: a wallet's top 100 holdings, matched to tracked mints           |
 
-The key is used only by the server-side tick and backfill, sent as the `x-cg-pro-api-key` header.
+The key is used only server-side (tick, backfill, wallet lookups), sent as the `x-cg-pro-api-key` header.
 Public routes serve only derived numbers (gaps, scores, labels), never raw CoinGecko responses.
 Data by CoinGecko API ([attribution guide](https://brand.coingecko.com/resources/attribution-guide)).
 
@@ -63,8 +70,11 @@ Data by CoinGecko API ([attribution guide](https://brand.coingecko.com/resources
 
 - Every tracked asset is a Solana SPL token (xStocks, Ondo and Backpack mints). Liquidity and depth
   come from Solana onchain pools and DEX markets.
-- Planned: a read-only wallet view. Connect a Solana wallet and see the expected Monday gap for the
-  tokenized stocks it holds.
+- Read-only wallet view: connect a Solana wallet (Wallet Standard: Phantom, Solflare, Backpack) or
+  paste an address. The server matches its holdings to the tracked Solana mints and shows each
+  one's implied Monday gap and expected dollar move. Only the public address is used; nothing is
+  signed or stored. Lookups are cached for 5 minutes and rate limited (6 per minute per visitor,
+  300 per hour overall).
 
 ## Reference prices
 

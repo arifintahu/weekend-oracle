@@ -519,6 +519,7 @@ details summary {
 }
 .table-wrap {
   overflow-x: auto;
+  position: relative; /* keeps absolutely positioned sr-only text inside the scroll box */
 }
 table {
   width: 100%;
@@ -542,6 +543,102 @@ thead th {
 }
 tbody th {
   font-weight: 500;
+}
+
+/* scorecard */
+.slot-strip {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+}
+.slot-strip li {
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: var(--bg);
+}
+
+.log th,
+.log td {
+  text-align: left;
+  white-space: nowrap;
+}
+
+/* wallet */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--fg);
+  font: 500 0.95rem var(--font);
+  cursor: pointer;
+  transition: border-color 150ms ease-out;
+}
+.btn:hover {
+  border-color: var(--accent);
+}
+.btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: progress;
+}
+.wallet-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.address-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.address-form label {
+  font-weight: 500;
+}
+.address-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.address-row input {
+  flex: 1 1 320px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--fg);
+  font: 0.95rem var(--mono);
+}
+.address-row input:focus-visible {
+  border-color: var(--accent);
+}
+.error {
+  margin: 0;
+  color: var(--down);
+}
+.up {
+  color: var(--up);
+}
+.down {
+  color: var(--down);
+}
+.table-wrap.card {
+  padding: 4px 8px;
 }
 
 @media (prefers-reduced-motion: reduce) {
