@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
-# Deploy Weekend Oracle to the VPS. Run via `pnpm deploy` (builds dist/ first).
+# Deploy Weekend Oracle to the VPS. Builds dist/ first via:
+#   pnpm run deploy               redeploy code, config and units (safe to repeat)
+#   pnpm run deploy --backfill    same, then load 90 days of prices (new server or empty DB)
+# Needs bash, ssh and scp (Git Bash on Windows).
 # Reads from .env: VPS_HOST, CG_API_KEY, AV_API_KEY, and optionally WEB_DOMAIN and PORT.
 # Secrets are piped over SSH into a mode-600 env file and never printed.
 # The VPS is shared: this only touches weekend-oracle-* units, ~/weekend-oracle and
@@ -90,4 +93,16 @@ ssh "$VPS_HOST" "sudo systemctl daemon-reload \
   && sudo systemctl reload caddy \
   && systemctl is-active weekend-oracle-web.service \
   && systemctl list-timers weekend-oracle-tick.timer --no-pager | head -2"
-echo "deployed: https://$DOMAIN/api/status"
+
+if [ "${1:-}" = "--backfill" ]; then
+  ssh "$VPS_HOST" "cd $DIR && node --env-file=app.env backfill.mjs | grep -v 'hourly points$'"
+fi
+
+# health check: the API answers through Caddy with a valid certificate
+for i in 1 2 3 4 5 6; do
+  code=$(curl -s -o /dev/null -w '%{http_code}' -m 15 "https://$DOMAIN/api/status" || true)
+  [ "$code" = 200 ] && break
+  sleep 5
+done
+[ "$code" = 200 ] || { echo "health check failed: https://$DOMAIN/api/status -> $code" >&2; exit 1; }
+echo "deployed and healthy: https://$DOMAIN/api/status"

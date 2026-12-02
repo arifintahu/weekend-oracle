@@ -88,10 +88,18 @@ pnpm start                    # API on http://127.0.0.1:8787
 curl localhost:8787/api/status
 ```
 
-Deploy (any Linux host with Node 22.13+, systemd and Caddy): set `VPS_HOST` in `.env`, then
-`pnpm run deploy`. It bundles `dist/`, copies it to `~/weekend-oracle`, writes the env file
-(mode 600), and installs a 30-minute tick timer, the API service, and a Caddy site with HTTPS. Run
-`node --env-file=app.env backfill.mjs` on the host once.
+Deploy (any Linux host with Node 22.13+, systemd and Caddy that imports
+`/etc/caddy/conf.d/*.caddy`). Set `VPS_HOST` (and optionally `WEB_DOMAIN`) in `.env`, then:
+
+```sh
+pnpm run deploy --backfill    # first deploy: code, units, Caddy site, then 90 days of prices
+pnpm run deploy               # every redeploy after that (safe to repeat)
+```
+
+`deploy/deploy.sh` bundles `dist/`, copies it to `~/weekend-oracle`, writes the env file
+(mode 600), installs the 30-minute tick timer, the API service and the Caddy site, and ends with
+an HTTPS health check. It needs bash, ssh and scp (Git Bash on Windows). Logs on the host:
+`journalctl -u weekend-oracle-tick -u weekend-oracle-web`.
 
 Checks: `pnpm lint` (ESLint and tsc), `pnpm test` (Vitest: calendar, gap, forecast slots, confidence,
 scoring, reference parsing, and the forecast-and-score flow on an in-memory SQLite database),
